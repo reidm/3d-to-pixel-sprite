@@ -110,6 +110,10 @@ for act_name in a.actions.split(","):
     if root.animation_data is None:
         root.animation_data_create()
     root.animation_data.action = act
+    # Mute NLA tracks so the base action drives the pose (some blends ship a
+    # "T Pose" strip that otherwise overrides the animation).
+    for tr in root.animation_data.nla_tracks:
+        tr.mute = True
     f0, f1 = act.frame_range
     for di in range(a.dirs):
         for fi in range(a.frames):
