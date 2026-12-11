@@ -12,7 +12,13 @@ Usage:
 
 Output: <out>/<action>_d<dir>_f<frame>.png   (dir 0 = facing camera/south, clockwise)
 """
-import argparse, math, os, sys
+import argparse, math, os, re, sys
+
+# job action name -> actual action name when they differ beyond case/separators
+ALIASES = {"racingleft": "steerleft", "racingright": "steerright"}
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower())
 import bpy
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -88,8 +94,11 @@ cam.rotation_euler = (math.pi / 2 - el, 0, 0)
 sun.rotation_euler = (math.radians(50), math.radians(-35), math.radians(-30))
 
 root = bpy.data.objects["Root"]
+norm_index = {_norm(act.name): act for act in bpy.data.actions}
 for act_name in a.actions.split(","):
-    act = bpy.data.actions.get(act_name)
+    act = norm_index.get(_norm(act_name))
+    if act is None and _norm(act_name) in ALIASES:
+        act = norm_index.get(ALIASES[_norm(act_name)])
     if act is None:
         print("SKIP missing action", act_name)
         continue

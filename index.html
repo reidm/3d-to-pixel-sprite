@@ -7,7 +7,7 @@
   body { background:#262834; color:#cfd2dc; font:13px/1.4 monospace; margin:0;
          display:flex; flex-direction:column; align-items:center; gap:10px; padding:16px; }
   #stage { image-rendering:pixelated; }
-  .row { display:flex; gap:8px; align-items:center; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
   button { background:#3a3d4d; color:#cfd2dc; border:1px solid #555; padding:4px 10px;
            font:inherit; cursor:pointer; }
   button.on { background:#7a8cff; color:#111; }
@@ -18,7 +18,14 @@
 <body>
 <h3 style="margin:4px">isometric sprite viewer</h3>
 <div class="row">
+  <span>manifest:</span>
+  <select id="manifest">
+    <option value="out/sheets.json">all sheets</option>
+    <option value="out/last_build.json">latest build</option>
+  </select>
   <select id="sheet"></select>
+</div>
+<div class="row">
   <span>dir:</span>
   <span id="dirs"></span>
   <button id="play" class="on">pause</button>
@@ -31,13 +38,11 @@
 <script type="module">
 import { Application, Assets, Sprite, Texture, Rectangle } from "https://cdn.jsdelivr.net/npm/pixi.js@8/+esm";
 
-const manifest = await (await fetch("../out/sheets.json")).json();
-
 let idx, sheet, frames, w, h, gap;
 let dir = 0, frame = 0, playing = true, t = 0;
 
 const app = new Application();
-await app.init({ width: 48 * 6, height: 48 * 6, background: 0x262834,
+await app.init({ width: 64 * 6, height: 64 * 6, background: 0x262834,
                  preference: "webgl" });
 document.getElementById("stage").appendChild(app.canvas);
 
@@ -58,8 +63,8 @@ function rebuildDirButtons() {
 }
 
 async function loadSheet(name) {
-  idx = await (await fetch(`../out/${name}.json`)).json();
-  sheet = await Assets.load(`../out/${name}.png`);
+  idx = await (await fetch(`out/${name}.json`)).json();
+  sheet = await Assets.load(`out/${name}.png`);
   w = idx.frame_w; h = idx.frame_h; gap = idx.gap;
   frames = idx.rows.map(r => {
     const out = [];
@@ -92,13 +97,21 @@ app.ticker.add(dt => {
   if (t >= iv) { t = 0; frame = (frame + 1) % frames[dir].length; paint(); }
 });
 document.getElementById("zoom").oninput = paint;
-const sel = document.getElementById("sheet");
-for (const s of manifest.sheets) {
-  const o = document.createElement("option");
-  o.value = s.id; o.textContent = s.label || s.id;
-  sel.appendChild(o);
+
+const sheetSel = document.getElementById("sheet");
+async function loadManifest(url) {
+  const manifest = await (await fetch(url)).json();
+  const sheets = manifest.sheets || manifest;
+  sheetSel.innerHTML = "";
+  for (const s of sheets) {
+    const o = document.createElement("option");
+    o.value = s.id; o.textContent = s.label || s.id;
+    sheetSel.appendChild(o);
+  }
+  if (sheets.length) await loadSheet(sheets[0].id);
 }
-sel.onchange = e => loadSheet(e.target.value);
+sheetSel.onchange = e => loadSheet(e.target.value);
+document.getElementById("manifest").onchange = e => loadManifest(e.target.value);
 
 // sheet overview with current cell highlighted
 const sv = document.getElementById("sheetview");
@@ -113,7 +126,7 @@ function drawSheet() {
   c.strokeRect(frame * (w + gap) * s, r.y * s, w * s, h * s);
 }
 
-await loadSheet(manifest.sheets[0].id);
+await loadManifest("out/sheets.json");
 </script>
 </body>
 </html>

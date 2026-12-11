@@ -81,6 +81,7 @@ def build(entry):
     with open(MANIFEST, "w") as f:
         json.dump({"sheets": manifest}, f, indent=2)
     print(f"== built {jid} -> out/{jid}.png")
+    return {"id": jid, "label": label}
 
 
 def main():
@@ -101,8 +102,13 @@ def main():
     if not entries:
         sys.exit("no matching job entries")
 
-    for e in entries:
-        build(e)
+    built = [build(e) for e in entries]
+
+    # per-build manifest so the viewer can review just what was built this run
+    build_path = os.path.join(OUT, "last_build.json")
+    with open(build_path, "w") as f:
+        json.dump({"sheets": built}, f, indent=2)
+    print(f"[manifest] wrote {build_path} ({len(built)} sheet(s))")
 
 
 if __name__ == "__main__":
