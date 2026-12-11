@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>iso sprite viewer</title>
+<style>
+  body { background:#262834; color:#cfd2dc; font:13px/1.4 monospace; margin:0;
+         display:flex; flex-direction:column; align-items:center; gap:10px; padding:16px; }
+  #stage { image-rendering:pixelated; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  button { background:#3a3d4d; color:#cfd2dc; border:1px solid #555; padding:4px 10px;
+           font:inherit; cursor:pointer; }
+  button.on { background:#7a8cff; color:#111; }
+  select { background:#3a3d4d; color:#cfd2dc; border:1px solid #555; font:inherit; }
+  canvas { image-rendering:pixelated; border:1px solid #444; }
+</style>
+</head>
+<body>
+<h3 style="margin:4px">isometric sprite viewer</h3>
+<div class="row">
+  <span>manifest:</span>
+  <select id="manifest">
+    <option value="out/sheets.json">all sheets</option>
+    <option value="out/last_build.json">latest build</option>
+  </select>
+  <select id="sheet"></select>
+</div>
+<div class="row">
+  <span>dir:</span>
+  <span id="dirs"></span>
+  <button id="play" class="on">pause</button>
+  <label>fps <input id="fps" type="range" min="1" max="12" value="6"></label>
+  <label>zoom <input id="zoom" type="range" min="1" max="8" value="4"></label>
+</div>
+<div id="stage"></div>
+<canvas id="sheetview"></canvas>
+
+<script type="module">
+import { Application, Assets, Sprite, Texture, Rectangle } from "https://cdn.jsdelivr.net/npm/pixi.js@8/+esm";
+
+let idx, sheet, frames, w, h, gap;
+let dir = 0, frame = 0, playing = true, t = 0;
+
+const app = new Application();
+await app.init({ width: 64 * 6, height: 64 * 6, background: 0x262834,
+                 preference: "webgl" });
+document.getElementById("stage").appendChild(app.canvas);
+
+const spr = new Sprite();
+spr.anchor.set(0.5, 1);
+spr.position.set(app.screen.width / 2, app.screen.height - 8);
+app.stage.addChild(spr);
+
+const dirsEl = document.getElementById("dirs");
+function rebuildDirButtons() {
+  dirsEl.innerHTML = "";
+  for (let d = 0; d < idx.rows.length; d++) {
+    const b = document.createElement("button");
+    b.textContent = d;
+    b.onclick = () => { dir = d; frame = 0; paint(); };
+    dirsEl.appendChild(b);
+  }
+}
+
+async function loadSheet(name) {
+  idx = await (await fetch(`out/${name}.json`)).json();
+  sheet = await Assets.load(`out/${name}.png`);
+  w = idx.frame_w; h = idx.frame_h; gap = idx.gap;
+  frames = idx.rows.map(r => {
+    const out = [];
+    for (let f = 0; f < r.frames; f++)
+      out.push(new Texture({ source: sheet.source,
+        frame: new Rectangle(f * (w + gap), r.y, w, h) }));
+    return out;
+  });
+  dir = 0; frame = 0;
+  rebuildDirButtons();
+  paint();
+}
+
+function paint() {
+  if (!frames) return;
+  [...dirsEl.children].forEach((b, i) => b.classList.toggle("on", i === dir));
+  spr.texture = frames[dir][frame];
+  spr.scale.set(+document.getElementById("zoom").value);
+  drawSheet();
+}
+
+document.getElementById("play").onclick = e => {
+  playing = !playing; e.target.textContent = playing ? "pause" : "play";
+  e.target.classList.toggle("on", playing);
+};
+app.ticker.add(dt => {
+  if (!playing || !frames) return;
+  t += dt.deltaTime;
+  const iv = 60 / +document.getElementById("fps").value;
+  if (t >= iv) { t = 0; frame = (frame + 1) % frames[dir].length; paint(); }
+});
+document.getElementById("zoom").oninput = paint;
+
+const sheetSel = document.getElementById("sheet");
+async function loadManifest(url) {
+  const manifest = await (await fetch(url)).json();
+  const sheets = manifest.sheets || manifest;
+  sheetSel.innerHTML = "";
+  for (const s of sheets) {
+    const o = document.createElement("option");
+    o.value = s.id; o.textContent = s.label || s.id;
+    sheetSel.appendChild(o);
+  }
+  if (sheets.length) await loadSheet(sheets[0].id);
+}
+sheetSel.onchange = e => loadSheet(e.target.value);
+document.getElementById("manifest").onchange = e => loadManifest(e.target.value);
+
+// sheet overview with current cell highlighted
+const sv = document.getElementById("sheetview");
+function drawSheet() {
+  const s = 2;
+  sv.width = sheet.width * s; sv.height = sheet.height * s;
+  const c = sv.getContext("2d");
+  c.imageSmoothingEnabled = false;
+  c.drawImage(sheet.source.resource, 0, 0, sv.width, sv.height);
+  const r = idx.rows[dir];
+  c.strokeStyle = "#ff5"; c.lineWidth = 2;
+  c.strokeRect(frame * (w + gap) * s, r.y * s, w * s, h * s);
+}
+
+await loadManifest("out/sheets.json");
+</script>
+</body>
+</html>
