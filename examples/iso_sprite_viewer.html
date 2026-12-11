@@ -18,11 +18,7 @@
 <body>
 <h3 style="margin:4px">isometric sprite viewer</h3>
 <div class="row">
-  <select id="sheet">
-    <option value="idle_casualMaleA">idle / casualMaleA</option>
-    <option value="walk_casualMaleA">walk / casualMaleA</option>
-    <option value="idle_alienA">idle / alienA</option>
-  </select>
+  <select id="sheet"></select>
   <span>dir:</span>
   <span id="dirs"></span>
   <button id="play" class="on">pause</button>
@@ -35,7 +31,7 @@
 <script type="module">
 import { Application, Assets, Sprite, Texture, Rectangle } from "https://cdn.jsdelivr.net/npm/pixi.js@8/+esm";
 
-const SHEETS = ["idle_casualMaleA", "walk_casualMaleA", "idle_alienA"];
+const manifest = await (await fetch("../out/sheets.json")).json();
 
 let idx, sheet, frames, w, h, gap;
 let dir = 0, frame = 0, playing = true, t = 0;
@@ -96,7 +92,13 @@ app.ticker.add(dt => {
   if (t >= iv) { t = 0; frame = (frame + 1) % frames[dir].length; paint(); }
 });
 document.getElementById("zoom").oninput = paint;
-document.getElementById("sheet").onchange = e => loadSheet(e.target.value);
+const sel = document.getElementById("sheet");
+for (const s of manifest.sheets) {
+  const o = document.createElement("option");
+  o.value = s.id; o.textContent = s.label || s.id;
+  sel.appendChild(o);
+}
+sel.onchange = e => loadSheet(e.target.value);
 
 // sheet overview with current cell highlighted
 const sv = document.getElementById("sheetview");
@@ -111,7 +113,7 @@ function drawSheet() {
   c.strokeRect(frame * (w + gap) * s, r.y * s, w * s, h * s);
 }
 
-await loadSheet(SHEETS[0]);
+await loadSheet(manifest.sheets[0].id);
 </script>
 </body>
 </html>
