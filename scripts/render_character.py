@@ -57,8 +57,13 @@ for mat in bpy.data.materials:
         tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = skin_img
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if bsdf is not None:
-        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if bsdf is None:
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    # ensure the active output shades through the BSDF, not the raw image
+    for out in nt.nodes:
+        if out.type == "OUTPUT_MATERIAL" and out.is_active_output:
+            nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
 sc = bpy.context.scene
 for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "BLENDER_WORKBENCH"):
